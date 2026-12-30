@@ -51,6 +51,13 @@ def parse_employee_data(data):
             mapping[normalize_name(name)] = abbr
     return mapping
 
+def split_names(raw):
+    """Rozdělí text z tabulky na jednotlivá jména. Oddělovač je středník; čárka funguje
+    také, ale ne když za ní následuje číslice - úvazek '0,5' / '0,75' tak zůstane vcelku."""
+    if raw is None or pd.isna(raw):
+        return []
+    return [n.strip() for n in re.split(r"[;\n]|,(?!\s*\d)", str(raw)) if n.strip()]
+
 def load_employee_map():
     """Načte seznam zaměstnanců a jejich zkratek z externího souboru employees.json.
     Díky tomu se při měsíční změně týmu upravuje pouze tento soubor,
@@ -301,9 +308,9 @@ with st.expander("🔧 Správa seznamu zaměstnanců", expanded=False):
                 current_data, current_sha = None, None
 
             if current_data is not None:
-                st.caption("Uprav, přidej nebo smaž řádek. Víc jmen u jednoho člověka odděl čárkou.")
+                st.caption("Uprav, přidej nebo smaž řádek. Víc jmen u jednoho člověka odděl středníkem ( ; ). Úvazek piš normálně, např. 0,5.")
                 editor_df = pd.DataFrame([
-                    {"Zkratka": e.get("abbr", ""), "Jména (odděleně čárkou)": ", ".join(e.get("names", []))}
+                    {"Zkratka": e.get("abbr", ""), "Jména (oddělená středníkem)": "; ".join(e.get("names", []))}
                     for e in current_data
                 ])
                 edited_df = st.data_editor(
@@ -320,9 +327,9 @@ with st.expander("🔧 Správa seznamu zaměstnanců", expanded=False):
                 if st.button("💾 Uložit na GitHub", type="primary"):
                     new_data = []
                     for _, row in edited_df.iterrows():
-                        abbr = str(row.get("Zkratka", "")).strip().upper()
-                        names_raw = str(row.get("Jména (odděleně čárkou)", ""))
-                        names = [n.strip() for n in names_raw.split(",") if n.strip()]
+                        abbr = row.get("Zkratka")
+                        abbr = "" if pd.isna(abbr) else str(abbr).strip().upper()
+                        names = split_names(row.get("Jména (oddělená středníkem)"))
                         if abbr and names:
                             new_data.append({"abbr": abbr, "names": names})
 
